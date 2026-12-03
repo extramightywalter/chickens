@@ -105,7 +105,7 @@ export function createLanGame(minigame, playerIds, random = Math.random) {
     }
     if (minigame === "survival") {
       const winners = survivalRound.advance(state, racers, dt,
-        racer => inputs.get(racer.id) ?? {}, moveRacer);
+        racer => ({ ...(inputs.get(racer.id) ?? {}), cameraRelativeMovement: true }), moveRacer);
       if (winners) finish(winners);
       return;
     }
@@ -119,10 +119,12 @@ export function createLanGame(minigame, playerIds, random = Math.random) {
       const winners = mazeRound.advance(state, racers, dt, (racer, step) => {
         const keys = inputs.get(racer.id) ?? {};
         const forward = Number(Boolean(keys.w)) - Number(Boolean(keys.s));
-        const turn = Number(Boolean(keys.a)) - Number(Boolean(keys.d));
-        racer.controls = { forward, turn };
-        moveRacer(racer, step, forward, turn, SPEED, state.maze.walls);
-        racer.walk = forward ? racer.walk + step * 11 : 0;
+        const strafe = Number(Boolean(keys.d)) - Number(Boolean(keys.a));
+        racer.controls = { forward: forward || (strafe ? 1 : 0), turn: 0 };
+        if (strafe) racer.controls.strafe = strafe;
+        moveRacer(racer, step, forward, 0, SPEED, state.maze.walls,
+          keys.cameraYawOffset, strafe, true);
+        racer.walk = forward || strafe ? racer.walk + step * 11 : 0;
       });
       if (winners) finish(winners);
       return;
@@ -144,25 +146,31 @@ export function createLanGame(minigame, playerIds, random = Math.random) {
       if (minigame === "eggs") previousKeys.e = keys.e === true;
       if (racer.eliminated) continue;
       const forward = Number(Boolean(keys.w)) - Number(Boolean(keys.s));
-      const turn = Number(Boolean(keys.a)) - Number(Boolean(keys.d));
-      const movement = stunned ? 0 : racer.diveTimer > 0 ? Math.max(forward, 1) : forward;
-      const actualTurn = stunned ? 0 : turn;
+      const strafe = Number(Boolean(keys.d)) - Number(Boolean(keys.a));
+      const diving = !stunned && racer.diveTimer > 0;
+      const movement = stunned ? 0 : diving ? 1 : forward;
+      const actualStrafe = stunned || diving ? 0 : strafe;
       const speed = SPEED * (racer.spinTimer > 0 ? 0.5 : 1) *
         (racer.diveTimer > 0 ? DIVE_SPEED_MULTIPLIER : 1);
-      racer.controls = { forward: movement, turn: actualTurn };
+      racer.controls = { forward: movement || (actualStrafe ? 1 : 0), turn: 0 };
+      if (actualStrafe) racer.controls.strafe = actualStrafe;
       const walls = minigame === "pillows" ? arenaWalls :
         minigame === "egg-battle" ? battleWalls :
         minigame === "eggs" ? eggWalls :
         [...pathWalls, ...gateWalls, ...lockedWalls(state.doors, racer.doorTeam)];
       const onTrack = minigame === "track" ?
-        moveTrackRacer(racer, dt, movement, turn, speed) : true;
+        moveTrackRacer(racer, dt, movement, 0, speed,
+          diving ? 0 : keys.cameraYawOffset, actualStrafe, !diving) : true;
       if (minigame === "track" && !onTrack) {
         racer.eliminated = true;
         continue;
       }
-      if (minigame !== "track") moveRacer(racer, dt, movement, actualTurn, speed, walls);
+      if (minigame !== "track") {
+        moveRacer(racer, dt, movement, 0, speed, walls,
+          diving ? 0 : keys.cameraYawOffset, actualStrafe, !diving);
+      }
       if (eggPressed && !stunned) eggRound.interact(state, racer, racers);
-      racer.walk = movement ? racer.walk + dt * 11 : 0;
+      racer.walk = movement || actualStrafe ? racer.walk + dt * 11 : 0;
       if (minigame === "track") updateTrackProgress(racer);
     }
     if (minigame === "eggs") eggRound.resolveDashCollisions(racers, previous);

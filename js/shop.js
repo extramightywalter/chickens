@@ -26,7 +26,7 @@ export function validAppearance(appearance) {
 export function isShopItemAvailable(id, date = new Date()) {
   const item = ITEMS[id];
   return Boolean(item && (!item.seasonal ||
-    (date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 25)));
+    (date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 31)));
 }
 
 export function createShop(storage, now = () => new Date()) {

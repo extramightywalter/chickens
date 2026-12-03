@@ -285,13 +285,19 @@ export function createSurvivalRound(random = Math.random) {
       actions(state, racer, keys);
       if (racer.eliminated) continue;
       const forward = Number(Boolean(keys.w)) - Number(Boolean(keys.s));
-      const turn = Number(Boolean(keys.a)) - Number(Boolean(keys.d));
-      racer.controls = { forward, turn };
+      const cameraRelative = keys.cameraRelativeMovement === true;
+      const strafe = cameraRelative ?
+        Number(Boolean(keys.d)) - Number(Boolean(keys.a)) : 0;
+      const turn = cameraRelative ? 0 :
+        Number(Boolean(keys.a)) - Number(Boolean(keys.d));
+      racer.controls = { forward: forward || (strafe ? 1 : 0), turn };
+      if (strafe) racer.controls.strafe = strafe;
       const speed = SPEED * (racer.carryingDefenseId === null ? 1 : CARRY_SPEED_MULTIPLIER);
-      moveRacer(racer, dt, forward, turn, speed, map.walls);
+      moveRacer(racer, dt, forward, turn, speed, map.walls, keys.cameraYawOffset, strafe,
+        cameraRelative);
       stopAtActors(map, previous.get(racer), racer,
         state.survivalMonsters.filter(monster => monster.respawnIn === 0), R + MONSTER_RADIUS);
-      racer.walk = forward ? racer.walk + dt * 11 : 0;
+      racer.walk = forward || strafe ? racer.walk + dt * 11 : 0;
     }
     const alive = racers.filter(racer => !racer.eliminated);
     const monsterPrevious = new Map();

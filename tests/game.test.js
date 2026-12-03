@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   ABILITY_COOLDOWN, collide, createGame as createRandomGame, DIVE_DURATION,
-  DIVE_SPEED_MULTIPLIER, moveTrackRacer, SPIN_DURATION,
+  DIVE_SPEED_MULTIPLIER, moveRacer, moveTrackRacer, SPIN_DURATION,
 } from "../js/lobby.js";
 import {
   BUTTON, CELL, CHICKEN_SCALE, CHICKEN_WIDTH, FINISH_LANDING, LAPS_TO_WIN, LOBBY_BOUNDS,
@@ -112,26 +112,59 @@ test("returning from a minigame places the player on the button", () => {
   assert.equal(game.nearButton(), true);
 });
 
-test("WASD moves and turns while arrow keys do not move the chicken", () => {
-  for (const key of ["w", "s"]) {
+test("WASD moves relative to the camera and smoothly turns toward movement", () => {
+  for (const [key, dx, dz] of [
+    ["w", 0, 1], ["s", 0, -1], ["a", 1, 0], ["d", -1, 0],
+  ]) {
     const game = createGame();
-    const before = game.state.x;
+    game.state.yaw = 0;
+    const before = { x: game.state.x, z: game.state.z };
     game.update(0.05, 0.05, { [key]: true });
-    const direction = key === "w" ? 1 : -1;
-    assert.ok(Math.abs(game.state.x - before - direction * SPEED * 0.05) < 1e-10);
+    assert.ok(Math.abs(game.state.x - before.x - dx * SPEED * 0.05) < 1e-10, key);
+    assert.ok(Math.abs(game.state.z - before.z - dz * SPEED * 0.05) < 1e-10, key);
+    const expectedYaw = Math.atan2(dx, dz);
+    const yawChange = Math.atan2(Math.sin(game.state.yaw), Math.cos(game.state.yaw));
+    const initialError = Math.atan2(Math.sin(expectedYaw), Math.cos(expectedYaw));
+    const remainingError = Math.atan2(Math.sin(expectedYaw - game.state.yaw),
+      Math.cos(expectedYaw - game.state.yaw));
+    assert.ok(Math.abs(yawChange) <= TURN * 2 * 0.05 + 1e-10, key);
+    if (Math.abs(initialError) > 1e-10) {
+      assert.ok(Math.abs(remainingError) < Math.abs(initialError), key);
+    }
   }
-  for (const key of ["a", "d"]) {
-    const game = createGame();
-    const before = game.state.yaw;
-    game.update(0.05, 0.05, { [key]: true });
-    assert.equal(game.state.yaw > before, key === "a");
-  }
+  const diagonal = createGame();
+  diagonal.state.yaw = 0;
+  const before = { x: diagonal.state.x, z: diagonal.state.z };
+  diagonal.update(0.05, 0.05, { w: true, a: true });
+  assert.ok(Math.abs(Math.hypot(diagonal.state.x - before.x, diagonal.state.z - before.z) -
+    SPEED * 0.05) < 1e-10);
+  assert.ok(diagonal.state.x > before.x && diagonal.state.z > before.z);
+  const cameraTurned = createGame();
+  cameraTurned.state.yaw = 0;
+  const start = { x: cameraTurned.state.x, z: cameraTurned.state.z };
+  cameraTurned.update(0.05, 0.05, { w: true, cameraYawOffset: -Math.PI / 2 });
+  assert.ok(cameraTurned.state.x < start.x);
+  assert.ok(Math.abs(cameraTurned.state.z - start.z) < 1e-10);
+  assert.ok(Math.abs(cameraTurned.state.yaw + TURN * 2 * 0.05) < 1e-10);
   for (const key of ["arrowup", "arrowdown", "arrowleft", "arrowright"]) {
     const game = createGame();
     const { x, z, yaw } = game.state;
     game.update(0.05, 0.05, { [key]: true });
     assert.deepEqual({ x: game.state.x, z: game.state.z, yaw: game.state.yaw }, { x, z, yaw });
   }
+});
+
+test("movement-facing turns quickly at the shortest angle across the angle wrap", () => {
+  const racer = { x: 0, z: 0, yaw: Math.PI - 0.1 };
+  const dt = 0.05;
+  const before = racer.yaw;
+  moveRacer(racer, dt, 1, 0, SPEED, [], -racer.yaw, 0, true);
+  const turn = Math.atan2(Math.sin(racer.yaw - before), Math.cos(racer.yaw - before));
+  assert.ok(Math.abs(turn + TURN * 2 * dt) < 1e-10);
+  for (let index = 0; index < 30; index++) {
+    moveRacer(racer, dt, 1, 0, SPEED, [], -racer.yaw, 0, true);
+  }
+  assert.ok(Math.abs(racer.yaw) < 1e-10);
 });
 
 test("E spins for two seconds and halves movement speed until the spin ends", () => {
@@ -187,6 +220,24 @@ test("Space triggers a forward dive even without a movement key", () => {
   assert.equal(game.state.diveTimer, DIVE_DURATION - 0.1);
   assert.ok(Math.abs(Math.hypot(game.state.x - start.x, game.state.z - start.z) -
     SPEED * 0.1 * DIVE_SPEED_MULTIPLIER) < 1e-10);
+});
+
+test("a dive follows the player's facing instead of camera or movement input", () => {
+  const game = createGame();
+  game.enterPillows();
+  game.update(3);
+  Object.assign(game.state, { x: 0, z: 0, yaw: Math.PI / 2 });
+  const start = { x: game.state.x, z: game.state.z };
+
+  game.update(0.1, 0.1, { " ": true, d: true, cameraYawOffset: -Math.PI / 2 });
+  assert.ok(game.state.x > start.x);
+  assert.ok(Math.abs(game.state.z - start.z) < 1e-10);
+  const duringDive = { x: game.state.x, z: game.state.z };
+
+  game.update(0.1, 0.1, { a: true, cameraYawOffset: Math.PI / 2 });
+  assert.ok(game.state.x > duringDive.x);
+  assert.ok(Math.abs(game.state.z - duringDive.z) < 1e-10);
+  assert.equal(game.state.yaw, Math.PI / 2);
 });
 
 test("the solo rival dashes in the race but never spins", () => {

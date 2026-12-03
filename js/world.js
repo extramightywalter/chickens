@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clampOrbitPitch, createOrbitState, orbitCamera, updateOrbit } from "./camera.js";
+import {
+  cameraMovementYawOffset, clampOrbitPitch, createOrbitState, orbitCamera, updateOrbit,
+} from "./camera.js";
 import { ARENA, CANNONS, CANNON_MUZZLE, PILLOW_RADIUS, arenaWalls } from "./pillows.js";
 import {
   DOOR_HALF_WIDTH, DOOR_LEAF_OFFSET, DOOR_MODEL_SCALE, DOOR_XS, FINISH_Z, PATH_END_Z,
@@ -995,15 +997,12 @@ export async function createWorld() {
   const rivalIndicator = document.getElementById("rival-indicator");
   const cameraDirection = new THREE.Vector3();
   let orbit = createOrbitState();
+  let lastPlayerYaw = null;
 
   function resetCamera(state) {
     cameraFocusInitialized = false;
     orbit = createOrbitState();
-    if (state.minigame === "pillows") {
-      const height = Math.max(26, 22 / camera.aspect);
-      camPos.set(0, height, height * 0.55);
-      return;
-    }
+    lastPlayerYaw = state.yaw;
     camPos.set(
       state.x - Math.sin(state.yaw) * 6.5, 4.2,
       state.z - Math.cos(state.yaw) * 6.5
@@ -1014,6 +1013,18 @@ export async function createWorld() {
         state.z - Math.cos(state.yaw) * 2.5);
       positionMazeCamera(camPos, state);
     }
+  }
+
+  function syncCameraToPlayer(state) {
+    if (lastPlayerYaw !== null && state.yaw !== lastPlayerYaw) {
+      const yawChange = Math.atan2(
+        Math.sin(state.yaw - lastPlayerYaw), Math.cos(state.yaw - lastPlayerYaw)
+      );
+      orbit.active = true;
+      orbit.idleTime = 0;
+      orbit.look.yaw += yawChange;
+    }
+    lastPlayerYaw = state.yaw;
   }
 
   function positionMazeCamera(position, state) {
@@ -1280,10 +1291,6 @@ export async function createWorld() {
       target.set(state.x - Math.sin(state.yaw) * 6.5, followHeight + 4.2,
         state.z - Math.cos(state.yaw) * 6.5);
     } else {
-      if (pillowGame) {
-        const height = Math.max(26, 22 / camera.aspect);
-        target.set(0, height, height * 0.55);
-      }
       if (eggGame) positionEggCamera(target, state);
       if (corridorGame) target.set(state.x - Math.sin(state.yaw) * 2.5, 3,
         state.z - Math.cos(state.yaw) * 2.5);
@@ -1296,10 +1303,6 @@ export async function createWorld() {
         y: cannonGame ? state.cannonY + 1.6 : followHeight + 1.6 + (battleGame ? state.jumpHeight : 0),
         z: state.z,
       };
-      if (pillowGame) {
-        target.x += state.x;
-        target.z += state.z;
-      }
       orbit.look.pitch = clampOrbitPitch(target, focus, orbit.look.pitch);
       const position = orbitCamera(target, focus, orbit.look);
       target.set(position.x, position.y, position.z);
@@ -1331,7 +1334,6 @@ export async function createWorld() {
     else if (gunGame) camera.lookAt(state.x + Math.sin(state.yaw) * Math.cos(state.pitch),
       target.y + Math.sin(state.pitch), state.z + Math.cos(state.yaw) * Math.cos(state.pitch));
     else if (cannonGame && !orbit.active) camera.lookAt(state.cannonLane, 2, state.z + 6);
-    else if (pillowGame && !orbit.active) camera.lookAt(0, 0, 0);
     else {
       focusTarget.set(state.x, cannonGame ? state.cannonY + 1.6 :
         followHeight + 1.6 + (orbit.active && battleGame ? state.jumpHeight : 0), state.z);
@@ -1367,6 +1369,11 @@ export async function createWorld() {
 
   return {
     resetCamera, render,
-    updateLook(keys, dt, elapsed) { updateOrbit(orbit, keys, dt, elapsed); },
+    updateLook(keys, dt, elapsed, state) {
+      updateOrbit(orbit, keys, dt, elapsed);
+      syncCameraToPlayer(state);
+      return cameraMovementYawOffset(orbit.look);
+    },
+    syncCameraToPlayer,
   };
 }

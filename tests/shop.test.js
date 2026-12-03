@@ -47,7 +47,7 @@ test("purchases, equipment, and rewards persist and cannot be duplicated", () =>
   assert.equal(shop.appearance.hat, null);
 });
 
-test("seasonal items can only be purchased from December 1 through December 25", () => {
+test("seasonal items can only be purchased from December 1 through December 31", () => {
   const storage = memoryStorage();
   const seasonalIds = ["santa-hat", "christmas-shirt"];
   const shop = createShop(storage, () => new Date(2026, 11, 1, 12));
@@ -61,11 +61,13 @@ test("seasonal items can only be purchased from December 1 through December 25",
 
   assert.equal(isShopItemAvailable("santa-hat", new Date(2026, 10, 30)), false);
   assert.equal(isShopItemAvailable("santa-hat", new Date(2026, 11, 1)), true);
-  assert.equal(isShopItemAvailable("christmas-shirt", new Date(2026, 11, 25)), true);
-  assert.equal(isShopItemAvailable("christmas-shirt", new Date(2026, 11, 26)), false);
+  assert.equal(isShopItemAvailable("christmas-shirt", new Date(2026, 11, 31)), true);
+  assert.equal(isShopItemAvailable("christmas-shirt", new Date(2027, 0, 1)), false);
   assert.equal(createShop(memoryStorage(), () => new Date(2026, 10, 30)).buy("santa-hat"), false);
-  assert.equal(createShop(memoryStorage(), () => new Date(2026, 11, 26)).buy("christmas-shirt"), false);
-  assert.equal(createShop(storage, () => new Date(2026, 11, 26)).buy("santa-hat"), false);
+  const december31Shop = createShop(memoryStorage(), () => new Date(2026, 11, 31));
+  december31Shop.reward("december-31", 100);
+  assert.equal(december31Shop.buy("christmas-shirt"), true);
+  assert.equal(createShop(storage, () => new Date(2027, 0, 1)).buy("santa-hat"), false);
 });
 
 test("rewards follow human-player counts and appearance values are validated", () => {

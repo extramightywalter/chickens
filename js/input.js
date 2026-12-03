@@ -1,11 +1,11 @@
 export function updateLook(look, keys, dt) {
   const horizontal = Math.max(-1, Math.min(1,
-    Number(Boolean(keys.arrowleft)) - Number(Boolean(keys.arrowright)) - (keys.lookX || 0)));
+    Number(Boolean(keys.arrowright)) - Number(Boolean(keys.arrowleft)) + (keys.lookX || 0)));
   const vertical = Math.max(-1, Math.min(1,
-    Number(Boolean(keys.arrowup)) - Number(Boolean(keys.arrowdown)) - (keys.lookY || 0)));
+    Number(Boolean(keys.arrowdown)) - Number(Boolean(keys.arrowup)) + (keys.lookY || 0)));
   return {
-    yaw: look.yaw + horizontal * 1.8 * dt,
-    pitch: Math.max(-1.1, Math.min(1.1, look.pitch + vertical * 1.8 * dt)),
+    yaw: look.yaw + horizontal * 3.6 * dt,
+    pitch: Math.max(-1.1, Math.min(1.1, look.pitch + vertical * 3.6 * dt)),
   };
 }
 
@@ -39,6 +39,7 @@ export function readGamepad(gamepad) {
     d: x > 0 || (raw ? dpadX > 0 : pressed(15)),
     " ": pressed(0),
     e: pressed(1),
+    fire: pressed(6),
     lookX: stick(gamepad.axes[2]),
     lookY: stick(gamepad.axes[3]),
   };
@@ -68,6 +69,7 @@ export function createInput(onPress, onLook = () => {}) {
   const keyboard = {};
   let gamepad = {};
   let previousButtons = {};
+  let mouseFire = false;
   const blocked = new Set();
   let focused = true;
 
@@ -80,6 +82,7 @@ export function createInput(onPress, onLook = () => {}) {
     for (const key of Object.keys(keyboard)) delete keyboard[key];
     gamepad = {};
     for (const key of Object.keys(keys)) delete keys[key];
+    mouseFire = false;
   }
 
   function pollGamepad() {
@@ -92,6 +95,7 @@ export function createInput(onPress, onLook = () => {}) {
     for (const key of ["w", "s", "a", "d", " ", "e"]) merge(key);
     keys.lookX = next.lookX || 0;
     keys.lookY = next.lookY || 0;
+    keys.fire = Boolean(mouseFire || next.fire);
     const pressed = Object.fromEntries(["w", "s", "a", "d", " ", "e"].map(key => [key, Boolean(next[key])]));
     for (const key of Object.keys(pressed)) {
       if (pressed[key] && !previousButtons[key] && !blocked.has(key)) onPress(key, "gamepad");
@@ -113,9 +117,17 @@ export function createInput(onPress, onLook = () => {}) {
     merge(key);
   });
   addEventListener("mousedown", e => {
-    if (e.button === 0 && e.target instanceof HTMLCanvasElement) keys.fire = true;
+    if (e.button === 0 && e.target instanceof HTMLCanvasElement) {
+      mouseFire = true;
+      keys.fire = true;
+    }
   });
-  addEventListener("mouseup", e => { if (e.button === 0) keys.fire = false; });
+  addEventListener("mouseup", e => {
+    if (e.button === 0) {
+      mouseFire = false;
+      keys.fire = Boolean(gamepad.fire);
+    }
+  });
   addEventListener("mousemove", e => {
     if (document.pointerLockElement) onLook(e.movementX, e.movementY);
   });

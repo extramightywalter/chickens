@@ -75,10 +75,11 @@ test("pillow arena retains WASD movement with solid small boundaries", () => {
   for (const key of ["a", "d"]) {
     const game = seededGame();
     start(game);
-    const before = game.state.yaw;
+    const before = { x: game.state.x, z: game.state.z };
     game.update(0.05, 0.05, { [key]: true });
-    const expected = (key === "a" ? 1 : -1) * TURN * 0.05;
-    assert.ok(Math.abs(game.state.yaw - before - expected) < 1e-10);
+    const direction = key === "a" ? -1 : 1;
+    assert.ok(Math.abs(game.state.x - before.x - direction * SPEED * 0.05) < 1e-10);
+    assert.ok(Math.abs(game.state.z - before.z) < 1e-10);
   }
   for (const [x, z, yaw] of [
     [ARENA.minX + R, 0, -Math.PI / 2], [ARENA.maxX - R, 0, Math.PI / 2],

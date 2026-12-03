@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clampOrbitPitch, createOrbitState, orbitCamera, updateOrbit } from "../js/camera.js";
+import {
+  cameraMovementYawOffset, clampOrbitPitch, createOrbitState, orbitCamera, updateOrbit,
+} from "../js/camera.js";
 import { updateLook } from "../js/input.js";
+import { moveRacer } from "../js/lobby.js";
+import { SPEED } from "../js/track.js";
 
 test("arrow keys orbit the camera around the player without changing its distance", () => {
   const focus = { x: 4, y: 1.6, z: 8 };
@@ -9,8 +13,8 @@ test("arrow keys orbit the camera around the player without changing its distanc
   const initial = { yaw: 0, pitch: 0 };
   const distance = point => Math.hypot(point.x - focus.x, point.y - focus.y, point.z - focus.z);
   for (const [key, axis, sign] of [
-    ["arrowleft", "x", 1], ["arrowright", "x", -1],
-    ["arrowup", "y", 1], ["arrowdown", "y", -1],
+    ["arrowleft", "x", -1], ["arrowright", "x", 1],
+    ["arrowup", "y", -1], ["arrowdown", "y", 1],
   ]) {
     const result = orbitCamera(position, focus, updateLook(initial, { [key]: true }, 0.1));
     assert.equal(Math.sign(result[axis] - position[axis]), sign, key);
@@ -39,7 +43,7 @@ test("orbit returns after three idle seconds and new arrow input restarts the de
   updateOrbit(orbit, {}, 0.01, 0.01);
   assert.deepEqual(orbit.look, initial);
   updateOrbit(orbit, {}, 0.05, 0.05);
-  assert.ok(orbit.look.yaw < initial.yaw && orbit.look.pitch < initial.pitch);
+  assert.ok(orbit.look.yaw > initial.yaw && orbit.look.pitch > initial.pitch);
   updateOrbit(orbit, { arrowright: true }, 0.05, 0.05);
   const resumed = { ...orbit.look };
   updateOrbit(orbit, {}, 0.05, 2.99);
@@ -61,9 +65,20 @@ test("right stick orbits and restarts the camera return timer", () => {
   const orbit = createOrbitState();
   updateOrbit(orbit, { lookX: 0.5, lookY: -0.5 }, 0.5, 0.5);
   assert.equal(orbit.active, true);
-  assert.ok(orbit.look.yaw < 0);
-  assert.ok(orbit.look.pitch > 0);
+  assert.ok(orbit.look.yaw > 0);
+  assert.ok(orbit.look.pitch < 0);
   const look = { ...orbit.look };
   updateOrbit(orbit, {}, 0.05, 2.99);
   assert.deepEqual(orbit.look, look);
+});
+
+test("forward movement stays directed away from the camera after a quarter-turn orbit", () => {
+  const orbit = createOrbitState();
+  const quarterTurn = Math.PI / (2 * 3.6);
+  updateOrbit(orbit, { arrowleft: true }, quarterTurn, quarterTurn);
+  assert.ok(Math.abs(orbit.look.yaw + Math.PI / 2) < 1e-10);
+  const racer = { x: 0, z: 0, yaw: 0 };
+  moveRacer(racer, 1, 1, 0, SPEED, [], cameraMovementYawOffset(orbit.look));
+  assert.ok(racer.x > 0);
+  assert.ok(Math.abs(racer.z) < 1e-10);
 });

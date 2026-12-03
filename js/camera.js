@@ -4,6 +4,10 @@ export function createOrbitState() {
   return { look: { yaw: 0, pitch: 0 }, idleTime: 0, active: false };
 }
 
+export function cameraMovementYawOffset(look) {
+  return Math.atan2(Math.sin(look.yaw), Math.cos(look.yaw)) * -1;
+}
+
 export function updateOrbit(state, keys, dt, elapsed) {
   if (keys.arrowleft || keys.arrowright || keys.arrowup || keys.arrowdown || keys.lookX || keys.lookY) {
     state.active = true;

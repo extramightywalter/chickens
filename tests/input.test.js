@@ -14,8 +14,8 @@ function controller() {
 test("arrow keys look in each direction at a frame-rate independent speed", () => {
   const initial = { yaw: 0, pitch: 0 };
   for (const [key, axis, sign] of [
-    ["arrowleft", "yaw", 1], ["arrowright", "yaw", -1],
-    ["arrowup", "pitch", 1], ["arrowdown", "pitch", -1],
+    ["arrowleft", "yaw", -1], ["arrowright", "yaw", 1],
+    ["arrowup", "pitch", -1], ["arrowdown", "pitch", 1],
   ]) {
     const once = updateLook(initial, { [key]: true }, 0.2);
     const twice = updateLook(updateLook(initial, { [key]: true }, 0.1), { [key]: true }, 0.1);
@@ -25,8 +25,8 @@ test("arrow keys look in each direction at a frame-rate independent speed", () =
   assert.deepEqual(updateLook(initial, {
     arrowleft: true, arrowright: true, arrowup: true, arrowdown: true,
   }, 1), initial);
-  assert.equal(updateLook(initial, { arrowup: true }, 10).pitch, 1.1);
-  assert.equal(updateLook(initial, { arrowdown: true }, 10).pitch, -1.1);
+  assert.equal(updateLook(initial, { arrowup: true }, 10).pitch, -1.1);
+  assert.equal(updateLook(initial, { arrowdown: true }, 10).pitch, 1.1);
 });
 
 test("standard gamepad maps sticks, D-pad and action buttons with a dead zone", () => {
@@ -42,13 +42,13 @@ test("standard gamepad maps sticks, D-pad and action buttons with a dead zone", 
   assert.ok(Math.abs(keys.lookX - 0.5) < 1e-10);
   assert.ok(Math.abs(keys.lookY + 0.5) < 1e-10);
   const look = updateLook({ yaw: 0, pitch: 0 }, keys, 1);
-  assert.ok(Math.abs(look.yaw + 0.9) < 1e-10);
-  assert.ok(Math.abs(look.pitch - 0.9) < 1e-10);
+  assert.ok(Math.abs(look.yaw - 1.8) < 1e-10);
+  assert.ok(Math.abs(look.pitch + 1.1) < 1e-10);
   pad.axes = [0.2, -0.2, 0.2, -0.2];
   pad.buttons[13].pressed = true;
   pad.buttons[15].pressed = true;
   assert.deepEqual(readGamepad(pad), {
-    w: false, s: true, a: false, d: true, " ": true, e: true, lookX: 0, lookY: 0,
+    w: false, s: true, a: false, d: true, " ": true, e: true, fire: false, lookX: 0, lookY: 0,
   });
   pad.mapping = "";
   assert.deepEqual(readGamepad(pad), {});
@@ -68,6 +68,34 @@ test("unmapped Linux 8BitDo Ultimate 2C uses its joystick and D-pad axes", () =>
   assert.ok(Math.abs(keys.lookY + 0.5) < 1e-10);
   pad.id = "Unknown controller (Vendor: 1234 Product: 301c)";
   assert.deepEqual(readGamepad(pad), {});
+});
+
+test("standard gamepad left trigger holds fire and releases cleanly", t => {
+  const windowListeners = {};
+  const documentListeners = {};
+  const pad = controller();
+  const globals = {
+    addEventListener: (type, listener) => { windowListeners[type] = listener; },
+    document: {
+      hidden: false,
+      addEventListener: (type, listener) => { documentListeners[type] = listener; },
+    },
+    navigator: { getGamepads: () => [pad] },
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => original ? Object.defineProperty(globalThis, name, original) : delete globalThis[name]);
+  }
+  const input = createInput(() => {});
+
+  pad.buttons[6].pressed = true;
+  input.pollGamepad();
+  assert.equal(input.keys.fire, true);
+  pad.buttons[6].pressed = false;
+  input.pollGamepad();
+  assert.equal(input.keys.fire, false);
+  assert.equal(readGamepad(pad).fire, false);
 });
 
 test("gamepad presses fire once, merge with keyboard, clear safely and disconnect", t => {

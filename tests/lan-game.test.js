@@ -99,6 +99,18 @@ test("only each human's own controls move their chicken at the normal speed", ()
   }
 });
 
+test("LAN directional movement strafes and faces the camera-relative heading", () => {
+  const game = round("pillows", 2);
+  game.update(3);
+  const player = game.racers[0];
+  player.yaw = 0;
+  const before = { x: player.x, z: player.z };
+  game.update(0.05, new Map([[player.id, { a: true, cameraYawOffset: -Math.PI / 2 }]]));
+  assert.ok(Math.abs(player.x - before.x) < 1e-10);
+  assert.ok(player.z > before.z);
+  assert.ok(Math.abs(player.yaw) < 1e-10);
+});
+
 test("arrow keys do not move LAN chickens in any minigame", () => {
   for (const minigame of MINIGAMES) {
     const game = round(minigame, 2);
@@ -137,6 +149,26 @@ test("LAN players can independently spin and dive using E and Space", () => {
   game.update(ABILITY_COOLDOWN, new Map());
   assert.equal(player.spinCooldown, 0);
   assert.equal(player.diveCooldown, 0);
+});
+
+test("LAN dives follow the player's facing instead of camera or movement input", () => {
+  const game = round("pillows", 2);
+  game.update(3);
+  const player = game.racers[0];
+  Object.assign(player, { x: 0, z: 0, yaw: Math.PI / 2 });
+  const start = { x: player.x, z: player.z };
+
+  game.update(0.1, new Map([[player.id, {
+    " ": true, d: true, cameraYawOffset: -Math.PI / 2,
+  }]]));
+  assert.ok(player.x > start.x);
+  assert.ok(Math.abs(player.z - start.z) < 1e-10);
+  const duringDive = { x: player.x, z: player.z };
+
+  game.update(0.1, new Map([[player.id, { a: true, cameraYawOffset: Math.PI / 2 }]]));
+  assert.ok(player.x > duringDive.x);
+  assert.ok(Math.abs(player.z - duringDive.z) < 1e-10);
+  assert.equal(player.yaw, Math.PI / 2);
 });
 
 test("one forward tick from any LAN track spawn cannot win the race", () => {

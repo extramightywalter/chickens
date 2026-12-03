@@ -156,7 +156,7 @@ export function createLanServer() {
           error = "Invalid controls.";
         } else {
           const nextKeys = Object.fromEntries(controls.map(key => [key, data.keys[key] === true]));
-          for (const key of ["aimYaw", "aimPitch"]) {
+          for (const key of ["aimYaw", "aimPitch", "cameraYawOffset"]) {
             if (data.keys[key] !== undefined && !Number.isFinite(data.keys[key])) {
               error = "Invalid aim controls.";
               break;

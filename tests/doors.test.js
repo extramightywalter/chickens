@@ -27,9 +27,12 @@ function isolate(game) {
 
 function steerTo(game, x, z) {
   const { state } = game;
-  const yaw = Math.atan2(x - state.x, z - state.z);
-  const error = Math.atan2(Math.sin(yaw - state.yaw), Math.cos(yaw - state.yaw));
-  return { a: error > 0.05, d: error < -0.05, w: Math.abs(error) < 1 };
+  const dx = x - state.x, dz = z - state.z;
+  return {
+    a: dx > 0.05, d: dx < -0.05,
+    w: dz > 0.05, s: dz < -0.05,
+    cameraYawOffset: -state.yaw,
+  };
 }
 
 function walkThroughGate(game, index, side, maxSteps = 400) {

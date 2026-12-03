@@ -15,6 +15,7 @@ export const SPIN_DURATION = 2;
 export const DIVE_DURATION = 0.8;
 export const ABILITY_COOLDOWN = 3;
 export const DIVE_SPEED_MULTIPLIER = 1.5;
+const MOVEMENT_TURN_RATE = TURN * 2;
 export const PLAYER_COLORS = [
   0x3498db, 0xd62828, 0x2ecc71, 0xf1c40f,
   0x9b59b6, 0xe67e22, 0x1abc9c, 0xec407a,
@@ -73,34 +74,51 @@ export function collide(px, pz, walls) {
   return [px, pz];
 }
 
-export function moveRacer(racer, dt, forward, turn, speed, walls) {
-  racer.yaw += turn * TURN * dt;
-  if (!forward) return;
-  const distance = forward * speed * dt;
-  [racer.x, racer.z] = collide(racer.x + Math.sin(racer.yaw) * distance, racer.z, walls);
-  [racer.x, racer.z] = collide(racer.x, racer.z + Math.cos(racer.yaw) * distance, walls);
-}
-
-export function moveGunRacer(racer, dt, forward, strafe, speed, walls) {
+function movementVector(yaw, forward, strafe, distance) {
   const magnitude = Math.hypot(forward, strafe);
   const scale = magnitude > 1 ? 1 / magnitude : 1;
-  const distance = speed * dt * scale;
-  const dx = (Math.sin(racer.yaw) * forward - Math.cos(racer.yaw) * strafe) * distance;
-  const dz = (Math.cos(racer.yaw) * forward + Math.sin(racer.yaw) * strafe) * distance;
+  return [
+    (Math.sin(yaw) * forward - Math.cos(yaw) * strafe) * distance * scale,
+    (Math.cos(yaw) * forward + Math.sin(yaw) * strafe) * distance * scale,
+  ];
+}
+
+function turnToward(yaw, targetYaw, maxTurn) {
+  const difference = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+  return yaw + Math.sign(difference) * Math.min(Math.abs(difference), maxTurn);
+}
+
+export function moveRacer(
+  racer, dt, forward, turn, speed, walls, cameraYawOffset = 0, strafe = 0, faceMovement = false
+) {
+  racer.yaw += turn * TURN * dt;
+  if ((!forward && !strafe) || dt === 0) return;
+  const [dx, dz] = movementVector(racer.yaw + cameraYawOffset, forward, strafe, speed * dt);
+  if (faceMovement) racer.yaw = turnToward(racer.yaw, Math.atan2(dx, dz), MOVEMENT_TURN_RATE * dt);
   [racer.x, racer.z] = collide(racer.x + dx, racer.z, walls);
   [racer.x, racer.z] = collide(racer.x, racer.z + dz, walls);
 }
 
-export function moveTrackRacer(racer, dt, forward, turn, speed) {
+export function moveGunRacer(racer, dt, forward, strafe, speed, walls) {
+  const [dx, dz] = movementVector(racer.yaw, forward, strafe, speed * dt);
+  [racer.x, racer.z] = collide(racer.x + dx, racer.z, walls);
+  [racer.x, racer.z] = collide(racer.x, racer.z + dz, walls);
+}
+
+export function moveTrackRacer(
+  racer, dt, forward, turn, speed, cameraYawOffset = 0, strafe = 0, faceMovement = false
+) {
   racer.yaw += turn * TURN * dt;
   if (touchesFinishLanding(racer)) return true;
-  if (!forward || dt === 0) return isTrackSupported(racer.x, racer.z);
-  const distance = forward * speed * dt;
-  const steps = Math.ceil(Math.abs(distance) / 0.2);
-  const step = distance / steps;
+  if ((!forward && !strafe) || dt === 0) return isTrackSupported(racer.x, racer.z);
+  const [dx, dz] = movementVector(racer.yaw + cameraYawOffset, forward, strafe, speed * dt);
+  if (faceMovement) racer.yaw = turnToward(racer.yaw, Math.atan2(dx, dz), MOVEMENT_TURN_RATE * dt);
+  const steps = Math.ceil(Math.hypot(dx, dz) / 0.2);
+  const stepX = dx / steps;
+  const stepZ = dz / steps;
   for (let index = 0; index < steps; index++) {
-    racer.x += Math.sin(racer.yaw) * step;
-    racer.z += Math.cos(racer.yaw) * step;
+    racer.x += stepX;
+    racer.z += stepZ;
     if (touchesFinishLanding(racer)) return true;
     if (!isTrackSupported(racer.x, racer.z)) return false;
   }
@@ -337,7 +355,8 @@ export function createGame({ random = Math.random } = {}) {
       }
       state.goTimer = Math.max(0, state.goTimer - elapsed);
       const winners = survivalRound.advance(state, [state, rival], dt,
-        (racer, step) => racer === state ? keys : survivalRound.chooseControls(state, racer, step),
+        (racer, step) => racer === state ? { ...keys, cameraRelativeMovement: true } :
+          survivalRound.chooseControls(state, racer, step),
         moveRacer);
       if (winners) finishRace(winners.length === 0 ? null : winners[0] === state);
       return { moving: !state.eliminated && state.controls.forward !== 0, dt };
@@ -369,15 +388,22 @@ export function createGame({ random = Math.random } = {}) {
       }
       state.goTimer = Math.max(0, state.goTimer - elapsed);
       const forward = Number(Boolean(keys.w)) - Number(Boolean(keys.s));
-      const turn = Number(Boolean(keys.a)) - Number(Boolean(keys.d));
+      const strafe = Number(Boolean(keys.d)) - Number(Boolean(keys.a));
       const winners = mazeRound.advance(state, [state, rival], dt, (racer, step) => {
         if (racer === rival) mazeRound.chooseControls(state, racer);
-        else racer.controls = { forward, turn };
-        moveRacer(racer, step, racer.controls.forward, racer.controls.turn, SPEED, state.maze.walls);
-        racer.walk = racer.controls.forward ? racer.walk + step * 11 : 0;
+        else {
+          racer.controls = { forward: forward || (strafe ? 1 : 0), turn: 0 };
+          if (strafe) racer.controls.strafe = strafe;
+        }
+        const player = racer === state;
+        moveRacer(racer, step, player ? forward : racer.controls.forward,
+          player ? 0 : racer.controls.turn, SPEED, state.maze.walls,
+          player ? keys.cameraYawOffset : 0, player ? strafe : 0, player);
+        racer.walk = racer.controls.forward || racer.controls.strafe
+          ? racer.walk + step * 11 : 0;
       });
       if (winners) finishRace(winners.length === 0 ? null : winners[0] === state);
-      return { moving: forward !== 0, dt };
+      return { moving: forward !== 0 || strafe !== 0, dt };
     }
     if (["eggs", "egg-battle"].includes(state.minigame) && state.scene === "finished") return { moving: false, dt: 0 };
     let moving = false;
@@ -407,16 +433,19 @@ export function createGame({ random = Math.random } = {}) {
       state.goTimer = Math.max(0, state.goTimer - elapsed);
     }
     if (["lobby", "track", "pillows", "doors", "eggs", "egg-battle"].includes(state.scene)) {
-      const turn = Number(Boolean(keys.a)) - Number(Boolean(keys.d));
+      let strafe = Number(Boolean(keys.d)) - Number(Boolean(keys.a));
       let fwd = 0;
       if (keys.w) fwd += 1;
       if (keys.s) fwd -= 1;
-      if (playerStunned) fwd = 0;
-      else if (state.diveTimer > 0) fwd = Math.max(fwd, 1);
-      moving = fwd !== 0;
+      if (playerStunned) { fwd = 0; strafe = 0; }
+      const diving = !playerStunned && state.diveTimer > 0;
+      if (diving) {
+        fwd = 1;
+        strafe = 0;
+      }
+      moving = fwd !== 0 || strafe !== 0;
       const speed = SPEED * (state.spinTimer > 0 ? 0.5 : 1) *
         (state.diveTimer > 0 ? DIVE_SPEED_MULTIPLIER : 1);
-      const activeTurn = playerStunned ? 0 : turn;
       const walls = state.scene === "lobby" ? lobbyWalls :
         state.scene === "pillows" ? arenaWalls :
         state.scene === "doors" ? [...pathWalls, ...gateWalls, ...lockedWalls(state.doors, "player")] :
@@ -426,7 +455,8 @@ export function createGame({ random = Math.random } = {}) {
       const previousPlayer = { x: state.x, z: state.z };
       const previousRival = { x: rival.x, z: rival.z };
       if (state.scene === "track") {
-        if (!moveTrackRacer(state, dt, fwd, activeTurn, speed)) {
+        if (!moveTrackRacer(state, dt, fwd, 0, speed,
+          diving ? 0 : keys.cameraYawOffset, strafe, !diving)) {
           state.eliminated = true;
           finishRace(false);
         } else {
@@ -434,7 +464,8 @@ export function createGame({ random = Math.random } = {}) {
         }
         if (state.scene === "track") moveRival(dt);
       } else {
-        moveRacer(state, dt, fwd, activeTurn, speed, walls);
+        moveRacer(state, dt, fwd, 0, speed, walls,
+          diving ? 0 : keys.cameraYawOffset, strafe, !diving);
       }
       if (state.scene === "pillows") {
         pillowRound.chooseControls(state, rival, dt);

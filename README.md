@@ -16,12 +16,13 @@ so an internet connection is required. GitHub Pages serves the same files as-is.
 A browser with WebGL support is required. If 3D graphics fail to start, check
 that WebGL and hardware acceleration are enabled in the browser, then reload.
 
-W/S move forward/backward relative to your chicken; A/D turn it. Camera position
-does not change movement direction. The arrow keys move the camera left, right, up, or down
-around your chicken without moving it; after three seconds without camera input,
-the camera returns to its default view. In Chicken Blaster, the arrow keys aim
-instead, turning the chicken as well. House and shop
-entrances are open. Walk through the lobby arch at the end of the road to the
+W/A/S/D move your chicken relative to the camera: W forward, S backward, A
+right, and D left. Diagonal movement is supported without extra speed, and your
+chicken smoothly turns to face the direction it moves. The arrow keys orbit the
+camera without moving your chicken. After three seconds without camera input,
+the camera returns to its default view.
+In Chicken Blaster, the arrow keys aim instead, turning the chicken as well.
+House and shop entrances are open. Walk through the lobby arch at the end of the road to the
 red button inside, then press E to open the minigame menu. Choose **Random** for
 an equal chance of Race, Pillow Dodge, Door Dash, Egg Heist, Egg Battle, Maze Race,
 Chicken Blaster, Monster Survival, or Cannon Race, or choose
@@ -31,13 +32,14 @@ see one another's choices, even when they choose the same color. Equip items
 before hosting or joining a room; each player's selection is sent when they join.
 During Race, Pillow Dodge, and Door Dash, press **E** to spin for two seconds
 (movement is half speed). In Egg Heist, **E** picks up or drops one egg instead.
-Press **Space** to dive forward in those games and Egg Heist. Spin and dive each have their own
+Press **Space** to dash in the direction you are facing in those games and Egg Heist. The dash
+keeps that heading until it ends. Spin and dive each have their own
 three-second cooldown.
 
 Standard gamepads, and the USB 8BitDo Ultimate 2C on Linux Chrome, are supported
-in solo and LAN games: the left stick or D-pad
-uses W/S and A/D (move and turn, or strafe in Chicken Blaster), the right stick
-controls the camera or aim, A acts as Space, and B acts as E. Menus and returning
+in solo and LAN games: the left stick or D-pad moves in camera-relative W/A/S/D
+directions (A right, D left), the right stick controls the camera or aim, A acts
+as Space, and B acts as E. Menus and returning
 from a finished game also support gamepads: use up/down to move between menu
 controls, left/right to change a selection, A to select or return after a round,
 and B to go back or close a menu. Connect a controller and press a button if the
@@ -51,7 +53,7 @@ blue, purple, Gamer T, and headphones are free. The shop sells a baseball cap
 for 17 coins, a pitcher's jersey for 18, orange for 5, and cyan for 8. Select
 an owned item to equip it; select an equipped hat or shirt again to remove it.
 The Santa hat (20 coins) and Christmas special shirt (22 coins) appear at the
-top of the shop and each show that they are available December 1–25 each year.
+top of the shop and each show that they are available December 1–31 each year.
 Your balance, purchases, and equipment are saved in this browser on this server's
 address. Clearing browser storage removes them; other devices have separate saves.
 The standard clothing, headphones, and cap use the supplied exported GLB models.
@@ -77,7 +79,8 @@ only once.
 - **Monster Survival:** Last player standing against the solo rival or 2-8 LAN
   players. Everyone starts together in the central room with **3 lives**.
   Every round generates a connected map 10% wider than Maze Race (21% more
-  floor area), with narrow halls and five large rooms. W/S move and A/D turn;
+  floor area), with narrow halls and five large rooms. W/A/S/D move relative to
+  the camera;
   there is no spin, dive, or jump.
   Eight defenses (four flame guns and four traps) are scattered around the map, including one
   of each near the start. Press **E** to carry the nearest defense, then release
@@ -144,7 +147,8 @@ only once.
   The small arrow in front of each monster shows its facing direction and turns
   red while it searches or chases. Getting caught sends you back to the start;
   the first three chambers are safe from capture. Five catches eliminate a
-  racer. The first chicken to reach the exit wins. W/S move and A/D turn; there
+  racer. The first chicken to reach the exit wins. W/A/S/D move relative to the
+  camera; there
   is no spin or dive in this mode.
   The solo rival does not know the exit location: it chooses unexplored passages
   at each chamber and backtracks at dead ends, discovering the finish by exploring.

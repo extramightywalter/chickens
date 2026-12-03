@@ -42,7 +42,7 @@ const gameMenu = document.getElementById("game-menu");
 const menuOptions = document.getElementById("menu-options");
 const minigameOptions = document.getElementById("minigame-options");
 const menuTitle = document.getElementById("menu-title");
-const abilityHelp = " | E spin (2s, half speed, 3s cooldown) | Space dive (3s cooldown)";
+const abilityHelp = " | E spin (2s, half speed, 3s cooldown) | Space dive toward facing (3s cooldown)";
 let menuStep = null;
 let shopPage = "shop";
 let roundReward = null;
@@ -82,7 +82,7 @@ function renderShop() {
     if (item.seasonal) {
       const availability = document.createElement("small");
       availability.className = "shop-availability";
-      availability.textContent = "Available December 1–25";
+      availability.textContent = "Available December 1–31";
       label.append(document.createTextNode(" "), availability);
     }
     button.append(preview, label);
@@ -91,7 +91,7 @@ function renderShop() {
       try {
         if (shopPage === "shop") {
           if (shop.buy(id)) shopStatus.textContent = `${item.name} added to My stuff.`;
-          else if (!isShopItemAvailable(id)) shopStatus.textContent = "These items are available December 1–25.";
+          else if (!isShopItemAvailable(id)) shopStatus.textContent = "These items are available December 1–31.";
         } else if (shop.equip(id)) shopStatus.textContent = `${item.name} ${equipped && item.type !== "color" ? "removed" : "equipped"}.`;
         renderShop();
       } catch (error) {
@@ -258,9 +258,9 @@ const input = createInput((key, source) => {
   }
 }, (dx, dy) => {
   if (state.minigame !== "gun-arena" || state.scene === "finished" || lanMenu.isOpen) return;
-  input.keys.aimYaw = (input.keys.aimYaw ?? state.yaw) - dx * 0.0025;
+  input.keys.aimYaw = (input.keys.aimYaw ?? state.yaw) + dx * 0.0025;
   input.keys.aimPitch = Math.max(-1.1, Math.min(1.1,
-    (input.keys.aimPitch ?? state.pitch) - dy * 0.0025));
+    (input.keys.aimPitch ?? state.pitch) + dy * 0.0025));
 });
 world.resetCamera(state);
 
@@ -311,13 +311,13 @@ function updateUI() {
   const controlsHelp = state.minigame === "survival" ?
     ` | ${defenseHelp} | Guns fire at nearby monsters | Traps and fire hurt you too${!state.eliminated && state.invulnerable > 0 ? " | HIT - briefly protected" : ""}${state.survivalNotice ? ` | ${state.survivalNotice}` : ""}` :
     state.minigame === "gun-arena" ?
-    ` | Arrows or mouse to aim | Click / hold Space to shoot | ${BLASTER_HP} HP, last chicken standing` :
+    ` | Arrows or mouse to aim | Click / hold Space or left trigger to shoot | ${BLASTER_HP} HP, last chicken standing` :
     state.minigame === "egg-battle" ?
     " | E pick up egg | Space throw egg / jump when empty-handed" : state.minigame === "eggs" ?
-    " | E pick up / steal / drop egg | Space dash (stuns on contact)" :
+    " | E pick up / steal / drop egg | Space dash toward facing (stuns on contact)" :
     state.minigame === "maze" ? " | Find the green EXIT | Avoid monsters' sight | 5 catches = OUT" : abilityHelp;
   hud.textContent = state.scene === "lobby"
-    ? `W/S move | A/D turn | Arrows orbit camera | ${
+    ? `WASD move (A right, D left) | Arrows orbit camera | ${
       game.nearLanButton() ? "Press E to host or join a LAN game" :
       game.nearShop() ? "Press E to open the shop" :
       game.nearButton() ? "Press E to choose a minigame" :
@@ -334,22 +334,22 @@ function updateUI() {
           state.minigame === "maze" ? (racer.eliminated ? "OUT" :
             `${racer.mazeRestarts}/5 catches`) :
             raceProgress(racer)}${racer.stunTimer > 0 ? " (stunned)" : ""}`).join(" | ")
-      }${state.minigame === "eggs" ? ` | ${Math.ceil(state.eggTimeLeft)}s | Your pit: P${state.number}${state.carryingEggId !== null ? " | Carrying an egg" : ""}` : ""}${state.minigame === "egg-battle" ? (state.carryingEggId !== null ? " | Holding egg - Space to throw" : " | Empty-handed - Space to jump") : ""} | W/S move | ${state.minigame === "gun-arena" ? "A/D strafe" : "A/D turn"}${controlsHelp}${state.eliminated ? " | Eliminated - watching until the round ends" : ""}`
+      }${state.minigame === "eggs" ? ` | ${Math.ceil(state.eggTimeLeft)}s | Your pit: P${state.number}${state.carryingEggId !== null ? " | Carrying an egg" : ""}` : ""}${state.minigame === "egg-battle" ? (state.carryingEggId !== null ? " | Holding egg - Space to throw" : " | Empty-handed - Space to jump") : ""} | ${state.minigame === "gun-arena" ? "W/S move | A right, D left" : "WASD move (A right, D left)"}${controlsHelp}${state.eliminated ? " | Eliminated - watching until the round ends" : ""}`
     : state.minigame === "survival"
-      ? `MONSTER SURVIVAL | You: ${state.lives}/3 lives | Rival: ${rival.lives}/3 lives | Last player standing wins | W/S move | A/D turn${controlsHelp}${state.eliminated ? " | OUT" : ""}`
+      ? `MONSTER SURVIVAL | You: ${state.lives}/3 lives | Rival: ${rival.lives}/3 lives | Last player standing wins | WASD move (A right, D left)${controlsHelp}${state.eliminated ? " | OUT" : ""}`
     : state.minigame === "gun-arena"
-      ? `CHICKEN BLASTER | You: ${state.lives}/${BLASTER_HP} HP | Rival: ${rival.lives}/${BLASTER_HP} HP | W/S move | A/D strafe${controlsHelp}`
+      ? `CHICKEN BLASTER | You: ${state.lives}/${BLASTER_HP} HP | Rival: ${rival.lives}/${BLASTER_HP} HP | W/S move | A right, D left${controlsHelp}`
     : state.minigame === "maze"
-      ? `MAZE RACE | First to the green exit wins | Caught: ${state.mazeRestarts}/5 | ${state.mazeMonsters.length} roaming monsters | W/S move | A/D turn${controlsHelp}`
+      ? `MAZE RACE | First to the green exit wins | Caught: ${state.mazeRestarts}/5 | ${state.mazeMonsters.length} roaming monsters | WASD move (A right, D left)${controlsHelp}`
     : state.minigame === "egg-battle"
-      ? `EGG BATTLE | You: ${state.lives}/3 HP | Rival: ${rival.lives}/3 HP | Last chicken standing wins${state.carryingEggId !== null ? " | Holding egg - Space to throw" : " | Empty-handed - Space to jump"} | W/S move | A/D turn${controlsHelp}`
+      ? `EGG BATTLE | You: ${state.lives}/3 HP | Rival: ${rival.lives}/3 HP | Last chicken standing wins${state.carryingEggId !== null ? " | Holding egg - Space to throw" : " | Empty-handed - Space to jump"} | WASD move (A right, D left)${controlsHelp}`
     : state.minigame === "eggs"
-      ? `EGG HEIST | ${Math.ceil(state.eggTimeLeft)}s | You: ${state.eggScore} eggs | Rival: ${rival.eggScore} eggs | Your pit: P1 (green)${state.carryingEggId !== null ? " | Carrying an egg" : ""}${state.stunTimer > 0 ? " | STUNNED" : ""} | Steal from any pit | W/S move | A/D turn${controlsHelp}`
+      ? `EGG HEIST | ${Math.ceil(state.eggTimeLeft)}s | You: ${state.eggScore} eggs | Rival: ${rival.eggScore} eggs | Your pit: P1 (green)${state.carryingEggId !== null ? " | Carrying an egg" : ""}${state.stunTimer > 0 ? " | STUNNED" : ""} | Steal from any pit | WASD move (A right, D left)${controlsHelp}`
     : state.minigame === "doors"
-      ? `DOOR DASH | Doors: You ${doorsPassed(state)}/${DOOR_COUNT} | Rival ${doorsPassed(rival)}/${DOOR_COUNT} | Monster ${Math.max(0, Math.min(state.z, rival.z) - state.monster.z).toFixed(0)}m behind | One door per gate is secretly yours | W/S move | A/D turn${abilityHelp}`
+      ? `DOOR DASH | Doors: You ${doorsPassed(state)}/${DOOR_COUNT} | Rival ${doorsPassed(rival)}/${DOOR_COUNT} | Monster ${Math.max(0, Math.min(state.z, rival.z) - state.monster.z).toFixed(0)}m behind | One door per gate is secretly yours | WASD move (A right, D left)${abilityHelp}`
     : state.minigame === "pillows"
-      ? `PILLOW DODGE | You: ${state.lives}/3 lives | Rival: ${rival.lives}/3 lives | Survived: ${state.survivalTime.toFixed(1)}s | W/S move | A/D turn${abilityHelp}${rival.intent === "tired" ? " | Rival is tired!" : ""}`
-      : `RACE | You: ${raceProgress(state)} | Red rival: ${raceProgress(rival)} | W/S move | A/D turn${abilityHelp} | Follow the arrows`;
+      ? `PILLOW DODGE | You: ${state.lives}/3 lives | Rival: ${rival.lives}/3 lives | Survived: ${state.survivalTime.toFixed(1)}s | WASD move (A right, D left)${abilityHelp}${rival.intent === "tired" ? " | Rival is tired!" : ""}`
+      : `RACE | You: ${raceProgress(state)} | Red rival: ${raceProgress(rival)} | WASD move (A right, D left)${abilityHelp} | Follow the arrows`;
   if (state.scene !== "lobby" && state.minigame !== "gun-arena") hud.textContent += " | Arrow keys orbit camera";
   const playing = state.scene === state.minigame;
   countdown.textContent = playing && state.goTimer > 0
@@ -392,13 +392,14 @@ function frame(now) {
       keys.aimYaw = look.yaw;
       keys.aimPitch = look.pitch;
     }
-  } else world.updateLook(keys, lookDt, elapsed);
+  } else keys.cameraYawOffset = world.updateLook(keys, lookDt, elapsed, state);
   lanMenu.setKeys(keys);
   const { moving, dt } = lanMenu.active ?
     { moving: !state.eliminated &&
       (state.controls.forward !== 0 ||
         (state.minigame === "gun-arena" && state.controls.strafe !== 0)), dt: Math.min(elapsed, 0.05) } :
     game.update(Math.min(elapsed, 0.05), elapsed, keys);
+  if (state.minigame !== "gun-arena") world.syncCameraToPlayer(state);
   if (!lanMenu.active && Number.isFinite(input.keys.aimYaw)) input.keys.aimYaw = state.yaw;
   if (state.scene === "countdown") {
     const number = Math.ceil(state.countdown);
