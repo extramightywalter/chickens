@@ -1,0 +1,15 @@
+# Made using Asset Forge (2.5.3)
+
+:materials
+
+[name:_defaultMat;color:RGBA(1.000, 1.000, 1.000, 1.000);scale:(1.00, 1.00);shader:Default;mapping:0;valueA:0.35;valueB:0.25;]
+[name:metalPurple;color:RGBA(0.662, 0.000, 0.000, 1.000);scale:(1.00, 1.00);texture:Patterns/bars.png;shader:Default;mapping:0;valueA:0.35;valueB:0;]
+[name:dark;color:RGBA(0.224, 0.235, 0.275, 1.000);scale:(1.00, 1.00);shader:Default;mapping:0;valueA:0.35;valueB:0;]
+
+:models
+
+[name:;collection:Primitives;type:block_tube;position:(0.8732, 0.3134, 0.2000);rotation:(0.0000, 0.0000, 30.0000);scale:(0.3000, 1.0000, 0.6000);group:;locked:False;hidden:False;materials:metalPurple;]
+[name:;collection:Primitives;type:block;position:(0.0000, 0.3000, 0.0000);rotation:(0.0000, 0.0000, 0.0000);scale:(1.0000, 1.0000, 1.0000);group:;locked:False;hidden:False;materials:metalPurple;]
+[name:;collection:Primitives;type:block_tube;position:(-0.8385, 0.2965, 0.2150);rotation:(0.0000, 0.0000, 330.0000);scale:(0.4963, 0.1736, 0.7700);group:;locked:False;hidden:False;materials:_defaultMat;]
+[name:;collection:Primitives;type:block_tube;position:(0.8867, 0.2804, 0.2150);rotation:(0.0000, 0.0000, 30.0000);scale:(-0.4105, 0.1507, 0.7700);group:;locked:False;hidden:False;materials:_defaultMat;]
+[name:;collection:Primitives;type:block_tube;position:(-0.8428, 0.3412, 0.2000);rotation:(0.0000, 0.0000, 330.0000);scale:(-0.3000, 1.0000, 0.6000);group:;locked:False;hidden:False;materials:metalPurple;]

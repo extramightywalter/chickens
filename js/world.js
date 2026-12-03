@@ -830,6 +830,31 @@ export async function createWorld() {
   ].map(async ([id, file]) => [id, (await loader.loadAsync(
     new URL(`../assets/models/${file}`, import.meta.url).href
   )).scene])));
+  const santaHat = new THREE.Group();
+  const santaRed = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.8 });
+  const santaWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+  const santaCone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.1, 24), santaRed);
+  santaCone.position.y = 0.55;
+  santaCone.rotation.z = -0.2;
+  const santaBrim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 8, 24), santaWhite);
+  santaBrim.rotation.x = Math.PI / 2;
+  santaBrim.position.y = 0.08;
+  const santaPom = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8), santaWhite);
+  santaPom.position.set(-0.1, 1.12, 0);
+  santaHat.add(santaCone, santaBrim, santaPom);
+  const christmasShirt = new THREE.Group();
+  const shirtRed = new THREE.MeshStandardMaterial({ color: 0xb51f26, roughness: 0.85 });
+  const shirtWhite = new THREE.MeshStandardMaterial({ color: 0xf3eee1, roughness: 0.85 });
+  const shirtBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 0.62), shirtRed);
+  const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.48, 0.58), shirtWhite);
+  const rightSleeve = leftSleeve.clone();
+  leftSleeve.position.set(-0.8, 0.22, 0);
+  leftSleeve.rotation.z = 0.35;
+  rightSleeve.position.set(0.8, 0.22, 0);
+  rightSleeve.rotation.z = -0.35;
+  christmasShirt.add(shirtBody, leftSleeve, rightSleeve);
+  outfitModels["santa-hat"] = santaHat;
+  outfitModels["christmas-shirt"] = christmasShirt;
   for (const [shirt, material] of [["gamer", "dark(Clone)"], ["jersey", "metalPurple(Clone)"]]) {
     let foundLetters = false, foundCollar = false;
     outfitModels[shirt].traverse(object => {
@@ -867,9 +892,11 @@ export async function createWorld() {
     }
     const outfits = {
       cap: fit(outfitModels.cap, 1.05, 2.02, -0.38, Math.PI / 2),
+      "santa-hat": fit(outfitModels["santa-hat"], 1.05, 2.02, -0.38, 0),
       headphones: fit(outfitModels.headphones, 1.35, 1.52, -0.45, 0),
       gamer: fit(outfitModels.gamer, 2.4, 1.05, 0.18, Math.PI / 2, [1, 0.6, 0.75]),
       jersey: fit(outfitModels.jersey, 2.4, 1.05, 0.18, -Math.PI / 2, [1, 0.6, 0.75]),
+      "christmas-shirt": fit(outfitModels["christmas-shirt"], 2.4, 1.05, 0.18, 0, [1, 0.6, 0.75]),
     };
     for (const outfit of Object.values(outfits)) {
       outfit.visible = false;
@@ -1026,8 +1053,8 @@ export async function createWorld() {
     gunCourse.visible = gunGame;
     cannonCourse.visible = cannonGame;
     if (cannonGame) renderCannonCourse(state, rival);
-    crosshair.hidden = !gunGame || state.scene === "finished" || state.eliminated;
-    heldWeapon.visible = gunGame && !state.eliminated;
+    crosshair.hidden = !gunGame || state.scene === "finished" || state.eliminated || state.spectating;
+    heldWeapon.visible = gunGame && !state.eliminated && !state.spectating;
     setGunArmColor(heldWeapon, state.color);
     opponentWeapons.forEach(rig => { rig.visible = gunGame; });
     if (gunGame) {
@@ -1178,7 +1205,8 @@ export async function createWorld() {
     dressPlayer(state.appearance);
     setChickenColor(rivalChicken, state.multiplayer ? null : rival.color);
     if (!state.multiplayer) setGunArmColor(rivalWeapon, rival.color);
-    chicken.visible = !gunGame && (!state.eliminated || (trackGame && playerTrackY !== null));
+    chicken.visible = !gunGame && !state.spectating &&
+      (!state.eliminated || (trackGame && playerTrackY !== null));
     const opponents = state.multiplayer ? state.racers.filter(racer => racer.id !== state.id) : [];
     lanChickens.forEach((model, index) => {
       const racer = opponents[index];
@@ -1244,19 +1272,25 @@ export async function createWorld() {
 
     const back = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
     const target = new THREE.Vector3(state.x, 0, state.z).addScaledVector(back, 6.5);
-    const followHeight = trackGame ? trackChickenHeights.get("player") ?? 0 :
+    const followHeight = trackGame ?
+      trackChickenHeights.get(state.spectating ? `lan-${state.spectatingTargetId}` : "player") ?? 0 :
       eggGame ? eggFloorY(state.x, state.z) : 0;
     target.y = followHeight + 4.2;
-    if (pillowGame) {
-      const height = Math.max(26, 22 / camera.aspect);
-      target.set(0, height, height * 0.55);
+    if (state.spectating) {
+      target.set(state.x - Math.sin(state.yaw) * 6.5, followHeight + 4.2,
+        state.z - Math.cos(state.yaw) * 6.5);
+    } else {
+      if (pillowGame) {
+        const height = Math.max(26, 22 / camera.aspect);
+        target.set(0, height, height * 0.55);
+      }
+      if (eggGame) positionEggCamera(target, state);
+      if (corridorGame) target.set(state.x - Math.sin(state.yaw) * 2.5, 3,
+        state.z - Math.cos(state.yaw) * 2.5);
+      if (gunGame) target.set(state.x, gunFloorHeight(state.x, state.z) + EYE_HEIGHT, state.z);
+      if (cannonGame) target.set(state.x + 2.3, Math.max(4.4, state.cannonY + 2), state.z - 7);
     }
-    if (eggGame) positionEggCamera(target, state);
-    if (corridorGame) target.set(state.x - Math.sin(state.yaw) * 2.5, 3,
-      state.z - Math.cos(state.yaw) * 2.5);
-    if (gunGame) target.set(state.x, gunFloorHeight(state.x, state.z) + EYE_HEIGHT, state.z);
-    if (cannonGame) target.set(state.x + 2.3, Math.max(4.4, state.cannonY + 2), state.z - 7);
-    if (orbit.active && !gunGame) {
+    if (orbit.active && !gunGame && !state.spectating) {
       const focus = {
         x: state.x,
         y: cannonGame ? state.cannonY + 1.6 : followHeight + 1.6 + (battleGame ? state.jumpHeight : 0),
@@ -1277,7 +1311,8 @@ export async function createWorld() {
     }
     if (corridorGame) positionMazeCamera(target, state);
     // Keep the camera responsive in these arenas and while orbiting.
-    if (orbit.active || doorGame || eggGame || battleGame || corridorGame || gunGame) camPos.copy(target);
+    if (orbit.active || doorGame || eggGame || battleGame || corridorGame || gunGame ||
+      state.spectating) camPos.copy(target);
     else camPos.lerp(target, 1 - Math.pow(0.0001, cameraDt));
     camera.position.copy(camPos);
     const fadePlayer = (corridorGame && Math.hypot(camPos.x - state.x, camPos.z - state.z) < 1.5) ||
@@ -1292,7 +1327,8 @@ export async function createWorld() {
       material.opacity = original.opacity * (fadePlayer ? 0.2 : 1);
       material.depthWrite = !fadePlayer && original.depthWrite;
     }
-    if (gunGame) camera.lookAt(state.x + Math.sin(state.yaw) * Math.cos(state.pitch),
+    if (state.spectating) camera.lookAt(state.x, followHeight + 1.6, state.z);
+    else if (gunGame) camera.lookAt(state.x + Math.sin(state.yaw) * Math.cos(state.pitch),
       target.y + Math.sin(state.pitch), state.z + Math.cos(state.yaw) * Math.cos(state.pitch));
     else if (cannonGame && !orbit.active) camera.lookAt(state.cannonLane, 2, state.z + 6);
     else if (pillowGame && !orbit.active) camera.lookAt(0, 0, 0);
@@ -1302,7 +1338,7 @@ export async function createWorld() {
       if (!cameraFocusInitialized) {
         cameraFocus.copy(focusTarget);
         cameraFocusInitialized = true;
-      } else if (!orbit.active && state.multiplayer && trackGame) {
+      } else if (!orbit.active && state.multiplayer && trackGame && !state.spectating) {
         cameraFocus.lerp(focusTarget, 1 - Math.pow(0.0001, dt));
       } else cameraFocus.copy(focusTarget);
       camera.lookAt(cameraFocus);

@@ -13,6 +13,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open <http://127.0.0.1:8000>. Three.js is loaded from the CDN in the import map,
 so an internet connection is required. GitHub Pages serves the same files as-is.
+A browser with WebGL support is required. If 3D graphics fail to start, check
+that WebGL and hardware acceleration are enabled in the browser, then reload.
 
 W/S move forward/backward relative to your chicken; A/D turn it. Camera position
 does not change movement direction. The arrow keys move the camera left, right, up, or down
@@ -48,9 +50,11 @@ The menu opens on **Shop**; **My stuff** contains everything you own. Red, green
 blue, purple, Gamer T, and headphones are free. The shop sells a baseball cap
 for 17 coins, a pitcher's jersey for 18, orange for 5, and cyan for 8. Select
 an owned item to equip it; select an equipped hat or shirt again to remove it.
+The Santa hat (20 coins) and Christmas special shirt (22 coins) appear at the
+top of the shop and each show that they are available December 1–25 each year.
 Your balance, purchases, and equipment are saved in this browser on this server's
 address. Clearing browser storage removes them; other devices have separate saves.
-The clothing, headphones, and cap use the supplied exported GLB models.
+The standard clothing, headphones, and cap use the supplied exported GLB models.
 
 Coins are awarded only in completed human LAN rounds, not against the solo rival:
 first place earns 1 coin with two players; first and second earn 2 and 1 with

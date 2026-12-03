@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createShop, ITEMS, outcomeReward, placeReward, rivalGameRoundReward, validAppearance } from "../js/shop.js";
+import { createShop, ITEMS, isShopItemAvailable, outcomeReward, placeReward, rivalGameRoundReward, validAppearance } from "../js/shop.js";
 import { createGame } from "../js/lobby.js";
 import { SHOP_DESK } from "../js/track.js";
 
@@ -45,6 +45,27 @@ test("purchases, equipment, and rewards persist and cannot be duplicated", () =>
   assert.equal(shop.reward("round-1", 25), false);
   shop.equip("cap");
   assert.equal(shop.appearance.hat, null);
+});
+
+test("seasonal items can only be purchased from December 1 through December 25", () => {
+  const storage = memoryStorage();
+  const seasonalIds = ["santa-hat", "christmas-shirt"];
+  const shop = createShop(storage, () => new Date(2026, 11, 1, 12));
+  assert.equal(shop.reward("seasonal-round", 100), true);
+  for (const id of seasonalIds) assert.equal(shop.buy(id), true);
+  assert.equal(shop.equip("santa-hat"), true);
+  assert.equal(shop.equip("christmas-shirt"), true);
+  assert.deepEqual(shop.appearance, {
+    color: "blue", hat: "santa-hat", clothing: "christmas-shirt",
+  });
+
+  assert.equal(isShopItemAvailable("santa-hat", new Date(2026, 10, 30)), false);
+  assert.equal(isShopItemAvailable("santa-hat", new Date(2026, 11, 1)), true);
+  assert.equal(isShopItemAvailable("christmas-shirt", new Date(2026, 11, 25)), true);
+  assert.equal(isShopItemAvailable("christmas-shirt", new Date(2026, 11, 26)), false);
+  assert.equal(createShop(memoryStorage(), () => new Date(2026, 10, 30)).buy("santa-hat"), false);
+  assert.equal(createShop(memoryStorage(), () => new Date(2026, 11, 26)).buy("christmas-shirt"), false);
+  assert.equal(createShop(storage, () => new Date(2026, 11, 26)).buy("santa-hat"), false);
 });
 
 test("rewards follow human-player counts and appearance values are validated", () => {

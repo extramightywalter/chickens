@@ -5,9 +5,9 @@ import { createWorld } from "./world.js";
 import { createSoundEffects } from "./audio.js";
 import { DOOR_COUNT, GATE_HALF_DEPTH } from "./doors.js";
 import { createLanMenu } from "./lan-menu.js";
-import { createLanRaceView } from "./lan-race-view.js";
+import { createLanRaceView, selectSpectatorTarget } from "./lan-race-view.js";
 import { BLASTER_HP } from "./gun-arena.js";
-import { createShop, ITEMS, outcomeReward, rivalGameRoundReward } from "./shop.js";
+import { createShop, ITEMS, isShopItemAvailable, outcomeReward, rivalGameRoundReward } from "./shop.js";
 import {
   CANNON_REQUIRED_OVERLAP, CANNON_SPIN_WINDOW, CANNON_STAGES, cannonOverlap, cannonTimeToWall,
 } from "./cannon-race.js";
@@ -20,7 +20,18 @@ try {
   document.getElementById("hud").textContent = `Could not load shop data: ${error.message}`;
   throw error;
 }
-const world = await createWorld();
+let world;
+try {
+  world = await createWorld();
+} catch (error) {
+  console.error("Unable to initialize the game:", error);
+  const startupError = document.getElementById("startup-error");
+  startupError.textContent = error instanceof Error && /WebGL|context/i.test(error.message)
+    ? "3D graphics could not start. Enable WebGL and hardware acceleration in your browser, then reload the page."
+    : "The game could not start. Reload the page; if the problem continues, check the browser console.";
+  startupError.hidden = false;
+  throw error;
+}
 const sounds = createSoundEffects();
 const { state, rival } = game;
 const hud = document.getElementById("hud");
@@ -48,8 +59,14 @@ function renderShop() {
   shopTab.setAttribute("aria-pressed", String(shopPage === "shop"));
   stuffTab.setAttribute("aria-pressed", String(shopPage === "stuff"));
   shopItems.replaceChildren();
-  for (const [id, item] of Object.entries(ITEMS)) {
-    if (shopPage === "shop" ? item.price === undefined : !shop.owned.includes(id)) continue;
+  const items = Object.entries(ITEMS).filter(([id, item]) => shopPage === "shop"
+    ? item.price !== undefined && isShopItemAvailable(id)
+    : shop.owned.includes(id));
+  const orderedItems = [
+    ...items.filter(([, item]) => item.seasonal),
+    ...items.filter(([, item]) => !item.seasonal),
+  ];
+  for (const [id, item] of orderedItems) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "shop-item";
@@ -59,17 +76,22 @@ function renderShop() {
     preview.setAttribute("aria-hidden", "true");
     if (item.type === "color") preview.style.setProperty("--item-color", `#${item.color.toString(16).padStart(6, "0")}`);
     const label = document.createElement("span");
-    button.textContent = shopPage === "shop"
+    label.textContent = shopPage === "shop"
       ? `${item.name} (${item.type}) - ${shop.owned.includes(id) ? "Owned" : `${item.price} coins`}`
       : `${item.name} (${item.type})${equipped ? " - Equipped" : ""}`;
-    label.textContent = button.textContent;
-    button.textContent = "";
+    if (item.seasonal) {
+      const availability = document.createElement("small");
+      availability.className = "shop-availability";
+      availability.textContent = "Available December 1–25";
+      label.append(document.createTextNode(" "), availability);
+    }
     button.append(preview, label);
     if (shopPage === "shop") button.disabled = shop.owned.includes(id) || shop.coins < item.price;
     button.addEventListener("click", () => {
       try {
         if (shopPage === "shop") {
           if (shop.buy(id)) shopStatus.textContent = `${item.name} added to My stuff.`;
+          else if (!isShopItemAvailable(id)) shopStatus.textContent = "These items are available December 1–25.";
         } else if (shop.equip(id)) shopStatus.textContent = `${item.name} ${equipped && item.type !== "color" ? "removed" : "equipped"}.`;
         renderShop();
       } catch (error) {
@@ -85,6 +107,7 @@ shopTab.addEventListener("click", () => { shopPage = "shop"; shopStatus.textCont
 stuffTab.addEventListener("click", () => { shopPage = "stuff"; shopStatus.textContent = ""; renderShop(); });
 document.getElementById("shop-close").addEventListener("click", closeShop);
 const lanRaceView = createLanRaceView();
+let spectatorStartedAt = null;
 const lanMenu = createLanMenu({
   getAppearance: () => shop.appearance,
   choices: Object.fromEntries([...minigameOptions.querySelectorAll("[data-minigame]")]
@@ -93,12 +116,17 @@ const lanMenu = createLanMenu({
   onExit() {
     if (document.pointerLockElement) document.exitPointerLock();
     lanRaceView.reset();
+    spectatorStartedAt = null;
     game.returnToLan();
     input.clear();
     world.resetCamera(state);
   },
   onRound(round, playerId, first) {
-    if (first) { lanRaceView.reset(); roundReward = null; }
+    if (first) {
+      lanRaceView.reset();
+      spectatorStartedAt = null;
+      roundReward = null;
+    }
     lanRaceView.push(round.racers, performance.now());
     const local = round.racers.find(racer => racer.id === playerId);
     Object.assign(state, round.state, local, {
@@ -393,14 +421,28 @@ function frame(now) {
   }
   updateUI();
   let renderState = state;
+  let racers = null;
   if (!state.multiplayer) {
     state.appearance = shop.appearance;
     state.color = ITEMS[state.appearance.color].color;
   }
   if (lanMenu.active) {
-    const racers = lanRaceView.sample(now, state.id);
+    racers = lanRaceView.sample(now, state.id);
     const local = racers?.find(racer => racer.id === state.id);
     if (local) renderState = { ...state, ...local, racers };
+    if (state.multiplayer && state.eliminated && state.scene !== "finished") {
+      spectatorStartedAt ??= now;
+      const target = selectSpectatorTarget(
+        state.racers, state.id, (now - spectatorStartedAt) / 1000
+      );
+      const sampledTarget = racers?.find(racer => racer.id === target?.id);
+      if (sampledTarget) {
+        renderState = {
+          ...state, ...sampledTarget, id: state.id, eliminated: false,
+          spectating: true, spectatingTargetId: sampledTarget.id, racers,
+        };
+      }
+    } else spectatorStartedAt = null;
   }
   const renderMoving = renderState === state ? moving :
     !renderState.eliminated && renderState.controls.forward !== 0;

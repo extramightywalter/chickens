@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createLanRaceView } from "../js/lan-race-view.js";
+import { createLanRaceView, selectSpectatorTarget } from "../js/lan-race-view.js";
 import { DIVE_DURATION, SPIN_DURATION } from "../js/lobby.js";
 
 function racer(id, x = 0, changes = {}) {
@@ -10,6 +10,23 @@ function racer(id, x = 0, changes = {}) {
     ...changes,
   };
 }
+
+test("spectator target changes every 20 seconds and skips eliminated players", () => {
+  const racers = [
+    racer("local", 0, { eliminated: true }),
+    racer("p1", 1),
+    racer("p2", 2),
+    racer("p3", 3),
+  ];
+  assert.equal(selectSpectatorTarget(racers, "local", 0).id, "p1");
+  assert.equal(selectSpectatorTarget(racers, "local", 19.99).id, "p1");
+  assert.equal(selectSpectatorTarget(racers, "local", 20).id, "p2");
+  racers[1].eliminated = true;
+  assert.equal(selectSpectatorTarget(racers, "local", 0).id, "p2");
+  racers[2].eliminated = true;
+  racers[3].eliminated = true;
+  assert.equal(selectSpectatorTarget(racers, "local", 0), null);
+});
 
 test("LAN race interpolates every player at render frequency without changing snapshots", () => {
   const view = createLanRaceView();

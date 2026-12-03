@@ -7,8 +7,10 @@ export const ITEMS = {
   cyan: { name: "Cyan", type: "color", color: 0x1abcde, price: 8 },
   headphones: { name: "Headphones", type: "hat" },
   cap: { name: "Baseball cap", type: "hat", price: 17 },
+  "santa-hat": { name: "Santa hat", type: "hat", price: 20, seasonal: true },
   gamer: { name: "Gamer T", type: "clothing" },
   jersey: { name: "Pitcher's jersey", type: "clothing", price: 18 },
+  "christmas-shirt": { name: "Christmas special shirt", type: "clothing", price: 22, seasonal: true },
 };
 const STARTER_ITEMS = Object.keys(ITEMS).filter(id => ITEMS[id].price === undefined);
 const STORAGE_KEY = "chicken-shop-v1";
@@ -21,7 +23,13 @@ export function validAppearance(appearance) {
     (appearance.clothing === null || ITEMS[appearance.clothing]?.type === "clothing");
 }
 
-export function createShop(storage) {
+export function isShopItemAvailable(id, date = new Date()) {
+  const item = ITEMS[id];
+  return Boolean(item && (!item.seasonal ||
+    (date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 25)));
+}
+
+export function createShop(storage, now = () => new Date()) {
   const saved = storage.getItem(STORAGE_KEY);
   let data = saved === null ? {
     coins: 0, owned: [...STARTER_ITEMS], appearance: { ...DEFAULT_APPEARANCE },
@@ -44,7 +52,8 @@ export function createShop(storage) {
     get appearance() { return { ...data.appearance }; },
     buy(id) {
       const item = ITEMS[id];
-      if (!item || item.price === undefined || data.owned.includes(id) || data.coins < item.price) return false;
+      if (!item || item.price === undefined || !isShopItemAvailable(id, now()) ||
+          data.owned.includes(id) || data.coins < item.price) return false;
       save({ ...data, coins: data.coins - item.price, owned: [...data.owned, id] });
       return true;
     },

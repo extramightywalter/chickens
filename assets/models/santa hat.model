@@ -1,0 +1,16 @@
+# Made using Asset Forge (2.5.3)
+
+:materials
+
+[name:_defaultMat;color:RGBA(0.001, 0.012, 0.080, 1.000);scale:(1.00, 1.00);shader:Default;mapping:0;valueA:0.35;valueB:0.25;]
+[name:wood;color:RGBA(0.545, 0.000, 0.000, 1.000);scale:(1.00, 1.00);texture:Patterns/bars.png;shader:Default;mapping:0;valueA:0.35;valueB:0;]
+[name:metalLight;color:RGBA(0.649, 0.648, 0.669, 1.000);scale:(1.00, 1.00);texture:Wood/plank.png;shader:Default;mapping:0;valueA:0.35;valueB:0.25;]
+[name:dark;color:RGBA(0.224, 0.235, 0.275, 1.000);scale:(1.00, 1.00);shader:Default;mapping:0;valueA:0.35;valueB:0;]
+[name:metalGreen;color:RGBA(0.047, 0.847, 0.624, 1.000);scale:(1.00, 1.00);shader:Default;mapping:0;valueA:0.35;valueB:0;]
+[name:glass;color:RGBA(1.000, 1.000, 1.000, 1.000);scale:(1.00, 1.00);shader:Unlit;mapping:0;]
+
+:models
+
+[name:;collection:Primitives;type:icosphere;position:(2.9000, 0.9000, 4.0000);rotation:(0.0000, 0.0000, 0.0000);scale:(0.4000, 0.4000, 0.4000);group:;locked:False;hidden:False;materials:_defaultMat;]
+[name:;collection:Primitives;type:cone;position:(2.8500, 0.3000, 3.9500);rotation:(0.0000, 0.0000, 0.0000);scale:(0.7000, 0.7000, 0.9000);group:;locked:False;hidden:False;materials:wood;]
+[name:;collection:Primitives;type:torus%;position:(2.9000, 0.0462, 3.9000);rotation:(0.0000, 0.0000, 0.0000);scale:(1.0000, 1.0000, 1.0000);group:;locked:False;hidden:False;materials:_defaultMat;]

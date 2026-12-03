@@ -4,6 +4,17 @@ const RENDER_DELAY_MS = 100;
 const lerp = (from, to, fraction) => from + (to - from) * fraction;
 const angleDelta = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+export function selectSpectatorTarget(racers, localId, elapsedSeconds) {
+  const candidates = racers.filter(racer => racer.id !== localId);
+  if (candidates.length === 0) return null;
+  const start = Math.floor(Math.max(0, elapsedSeconds) / 20) % candidates.length;
+  for (let offset = 0; offset < candidates.length; offset++) {
+    const candidate = candidates[(start + offset) % candidates.length];
+    if (!candidate.eliminated) return candidate;
+  }
+  return null;
+}
+
 export function createLanRaceView() {
   let snapshots = [];
   let latest = null;
