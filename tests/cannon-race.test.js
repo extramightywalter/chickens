@@ -12,7 +12,7 @@ function setup() {
   return { round, state, racers };
 }
 
-test("walking moves forward and backward relative to the chicken and turns in place", () => {
+test("walking moves relative to the chicken and strafes in the direction it faces", () => {
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     for (const [key, sign] of [["w", 1], ["s", -1]]) {
       const { round, state, racers } = setup();
@@ -26,9 +26,28 @@ test("walking moves forward and backward relative to the chicken and turns in pl
   const { round, state, racers } = setup();
   const racer = racers[0], x = racer.x, z = racer.z;
   round.advance(state, racers, 0.05, current => current === racer ? { a: true } : {});
-  assert.equal(racer.x, x);
+  assert.ok(Math.abs(racer.x - x - SPEED * 0.05) < 1e-10);
   assert.equal(racer.z, z);
-  assert.equal(racer.yaw, TURN * 0.05);
+  assert.equal(racer.yaw, TURN * 2 * 0.05);
+});
+
+test("walking uses camera-relative WASD movement and faces the direction of travel", () => {
+  const { round, state, racers } = setup();
+  const racer = racers[0];
+  const start = { x: racer.x, z: racer.z };
+  round.advance(state, racers, 0.05,
+    current => current === racer ? { a: true, cameraYawOffset: 0 } : {});
+  assert.ok(Math.abs(racer.x - start.x - SPEED * 0.05) < 1e-10);
+  assert.ok(Math.abs(racer.z - start.z) < 1e-10);
+  assert.ok(Math.abs(racer.yaw - TURN * 2 * 0.05) < 1e-10);
+
+  const cameraRelative = setup();
+  const turnedRacer = cameraRelative.racers[0];
+  const turnedStart = { x: turnedRacer.x, z: turnedRacer.z };
+  cameraRelative.round.advance(cameraRelative.state, cameraRelative.racers, 0.05,
+    current => current === turnedRacer ? { w: true, cameraYawOffset: -Math.PI / 2 } : {});
+  assert.ok(Math.abs(turnedRacer.x - turnedStart.x + SPEED * 0.05) < 1e-10);
+  assert.ok(Math.abs(turnedRacer.z - turnedStart.z) < 1e-10);
 });
 
 test("cannon aiming still uses directional inputs", () => {

@@ -1,11 +1,12 @@
-export function updateLook(look, keys, dt) {
+export function updateLook(look, keys, dt, inverted = false) {
+  const direction = inverted ? -1 : 1;
   const horizontal = Math.max(-1, Math.min(1,
     Number(Boolean(keys.arrowright)) - Number(Boolean(keys.arrowleft)) + (keys.lookX || 0)));
   const vertical = Math.max(-1, Math.min(1,
     Number(Boolean(keys.arrowdown)) - Number(Boolean(keys.arrowup)) + (keys.lookY || 0)));
   return {
-    yaw: look.yaw + horizontal * 3.6 * dt,
-    pitch: Math.max(-1.1, Math.min(1.1, look.pitch + vertical * 3.6 * dt)),
+    yaw: look.yaw + horizontal * 3.6 * dt * direction,
+    pitch: Math.max(-1.1, Math.min(1.1, look.pitch + vertical * 3.6 * dt * direction)),
   };
 }
 

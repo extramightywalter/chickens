@@ -29,6 +29,16 @@ test("arrow keys look in each direction at a frame-rate independent speed", () =
   assert.equal(updateLook(initial, { arrowdown: true }, 10).pitch, 1.1);
 });
 
+test("inverted look reverses keyboard and gamepad aiming axes", () => {
+  const initial = { yaw: 0, pitch: 0 };
+  const keyboard = updateLook(initial, { arrowleft: true, arrowup: true }, 0.1, true);
+  assert.ok(Math.abs(keyboard.yaw - 0.36) < 1e-10);
+  assert.ok(Math.abs(keyboard.pitch - 0.36) < 1e-10);
+  const gamepad = updateLook(initial, { lookX: 0.5, lookY: -0.5 }, 0.1, true);
+  assert.ok(Math.abs(gamepad.yaw + 0.18) < 1e-10);
+  assert.ok(Math.abs(gamepad.pitch - 0.18) < 1e-10);
+});
+
 test("standard gamepad maps sticks, D-pad and action buttons with a dead zone", () => {
   const pad = controller();
   pad.axes = [-0.6, -1, 0.6, -0.6];

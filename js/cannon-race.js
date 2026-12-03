@@ -20,6 +20,20 @@ const HALF_BODY = CANNON_FOOTPRINT / 2;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const axis = (positive, negative) => Number(Boolean(positive)) - Number(Boolean(negative));
 
+function movementVector(yaw, forward, strafe, distance) {
+  const magnitude = Math.hypot(forward, strafe);
+  const scale = magnitude > 1 ? 1 / magnitude : 1;
+  return [
+    (Math.sin(yaw) * forward - Math.cos(yaw) * strafe) * distance * scale,
+    (Math.cos(yaw) * forward + Math.sin(yaw) * strafe) * distance * scale,
+  ];
+}
+
+function turnToward(yaw, targetYaw, maxTurn) {
+  const difference = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+  return yaw + Math.sign(difference) * Math.min(Math.abs(difference), maxTurn);
+}
+
 export function cannonTimeToWall(racer) {
   return WALL_TIME - racer.cannonTime;
 }
@@ -84,18 +98,21 @@ export function createCannonRace(random = Math.random) {
     const lane = racer.cannonLane;
     const vertical = axis(keys.w, keys.s);
     const horizontal = axis(keys.a, keys.d);
+    const forward = vertical;
+    const strafe = axis(keys.d, keys.a);
     racer.controls.forward = 0;
     racer.controls.turn = 0;
     if (racer.cannonPhase === "walk") {
-      racer.controls.turn = horizontal;
-      racer.yaw += horizontal * TURN * dt;
+      racer.controls.forward = forward || (strafe ? 1 : 0);
       const oldZ = racer.z;
-      racer.x = lane + clamp(racer.x - lane + Math.sin(racer.yaw) * vertical * SPEED * dt, -4, 4);
-      racer.z = clamp(oldZ + Math.cos(racer.yaw) * vertical * SPEED * dt, startZ - 4, startZ + 1);
-      if (vertical) {
-        racer.controls.forward = vertical;
+      const [dx, dz] = movementVector(racer.yaw + (keys.cameraYawOffset || 0),
+        forward, strafe, SPEED * dt);
+      if (forward || strafe) {
+        racer.yaw = turnToward(racer.yaw, Math.atan2(dx, dz), TURN * 2 * dt);
         racer.walk += dt * 11;
       }
+      racer.x = lane + clamp(racer.x - lane + dx, -4, 4);
+      racer.z = clamp(oldZ + dz, startZ - 4, startZ + 1);
       if (racer.cannonStage === CANNON_STAGES) {
         if (oldZ >= CANNON_FINISH_Z) return 0;
         if (racer.z >= CANNON_FINISH_Z) {

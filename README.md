@@ -68,8 +68,8 @@ progress or simultaneous eliminations tie. A completed round can be credited
 only once.
 
 - **Cannon Race:** Race a solo rival or 2–8 LAN players through five walls. Use
-  **W/S** to move and **A/D** to turn into the cannon, then use those keys to
-  aim, then press **Space** to launch. You gradually drop in flight. Press
+  **W/A/S/D** to move relative to the camera into the cannon, then use those
+  keys to aim, then press **Space** to launch. You gradually drop in flight. Press
   **E** or press **Space** again just before the wall to spin through it. At
   least **75%** of your chicken's footprint must overlap teal squares and the
   spin must still be active. Each wall has 12 squares, with more solid squares

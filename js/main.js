@@ -258,9 +258,9 @@ const input = createInput((key, source) => {
   }
 }, (dx, dy) => {
   if (state.minigame !== "gun-arena" || state.scene === "finished" || lanMenu.isOpen) return;
-  input.keys.aimYaw = (input.keys.aimYaw ?? state.yaw) + dx * 0.0025;
+  input.keys.aimYaw = (input.keys.aimYaw ?? state.yaw) - dx * 0.0025;
   input.keys.aimPitch = Math.max(-1.1, Math.min(1.1,
-    (input.keys.aimPitch ?? state.pitch) + dy * 0.0025));
+    (input.keys.aimPitch ?? state.pitch) - dy * 0.0025));
 });
 world.resetCamera(state);
 
@@ -299,8 +299,8 @@ function cannonHud() {
     hint = state.cannonSpin > remaining ? "Spinning!" :
       remaining < CANNON_SPIN_WINDOW ? "SPIN NOW! E or Space" : "Wait until just before the wall, then press E or Space to spin";
   } else if (state.cannonPhase === "land") hint = "Wall cleared - landing";
-  else hint = state.cannonStage === CANNON_STAGES ? "Run across the checkered finish line!" :
-    "W/S move | A/D turn into the cannon";
+  else hint = state.cannonStage === CANNON_STAGES ? "WASD move across the checkered finish line!" :
+    "WASD move into the cannon";
   return `${state.multiplayer ? "LAN " : ""}CANNON RACE | ${standings} | ${hint}`;
 }
 
@@ -388,7 +388,7 @@ function frame(now) {
       const look = updateLook({
         yaw: keys.aimYaw ?? state.yaw,
         pitch: keys.aimPitch ?? state.pitch,
-      }, keys, lookDt);
+      }, keys, lookDt, true);
       keys.aimYaw = look.yaw;
       keys.aimPitch = look.pitch;
     }
